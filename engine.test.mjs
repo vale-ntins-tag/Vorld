@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {MODES,REGIONS,key,isCorrect,lookup,quizSet,routePuzzle,routeState,shortestPath,emptyStats,record,tally,score} from './engine.js';
+import {lang,setLang,t,countryName,capitalNames,countryNote,withGermanAliases} from './locale.js';
 const read=name=>JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'));
 const countries=read('countries.json'),world=read('world.json'),flags=read('flags.json');
 const byId=new Map(countries.map(x=>[x.id,x])),g=new Map(countries.map(x=>[x.id,x.borders]));
@@ -41,3 +42,33 @@ for(const reg of REGIONS){
 const stats=emptyStats();record(stats,'DEU','flag-country',true);record(stats,'DEU','flag-country',false);record(stats,'DEU','map-country',true);
 assert.equal(score(stats.quizzes.DEU['flag-country']),50);assert.equal(score(tally(Object.values(stats.quizzes.DEU))),67);assert.equal(score(null),null);
 console.log(`Verified all 195 records and flags, reciprocal graph, aliases, off-route/out-of-order/detour behavior, stats math, and ${playables} randomized solvable puzzles.`);
+
+// A locale change must not alter stable IDs, the route graph, or grading in either language.
+const bilingual=countries.map(withGermanAliases);
+assert.equal(lang(),'en');
+assert.equal(t('Practice'),'Practice');
+assert.equal(countryName(bilingual.find(c=>c.id==='DEU')),'Germany');
+setLang('de');
+assert.equal(t('Practice'),'Üben');
+assert.equal(t('missing source key'),'missing source key');
+assert.equal(countryName(bilingual.find(c=>c.id==='DEU')),'Deutschland');
+assert.deepEqual(capitalNames(bilingual.find(c=>c.id==='AUT')),['Wien']);
+assert.notEqual(countryNote(bilingual.find(c=>c.id==='PSE')),byId.get('PSE').note);
+for(const [i,c] of bilingual.entries()){
+ const source=countries[i];
+ assert.equal(c.id,source.id);assert.deepEqual(c.borders,source.borders);
+ for(const alias of source.countryAnswers)assert.ok(isCorrect(c,MODES[0],alias),`${c.id}: ${alias}`);
+ for(const alias of source.capitalAnswers)assert.ok(isCorrect(c,MODES[1],alias),`${c.id}: ${alias}`);
+ assert.ok(isCorrect(c,MODES[0],countryName(c)),c.id);
+ for(const name of capitalNames(c))assert.ok(isCorrect(c,MODES[1],name),`${c.id}: ${name}`);
+}
+for(const isCapital of [false,true]){
+ const original=lookup(countries,isCapital), extended=lookup(bilingual,isCapital);
+ for(const [alias,ids] of original)assert.deepEqual(extended.get(alias),ids,alias);
+ for(const [alias,ids] of extended)if(!original.has(alias))assert.equal(ids.size,1,alias);
+}
+setLang('fr');
+assert.equal(lang(),'en');
+assert.equal(t('Practice'),'Practice');
+assert.ok(isCorrect(bilingual.find(c=>c.id==='AUT'),MODES[1],'Wien'));
+console.log('Verified German labels and all displayed answers for 195 countries, preserved legacy aliases and route lookup, and English fallback.');
