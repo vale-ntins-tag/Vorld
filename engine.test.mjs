@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {MODES,REGIONS,key,isCorrect,lookup,quizSet,routePuzzle,routeState,shortestPath,emptyStats,record,tally,score} from './engine.js';
+const read=name=>JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'));
+const countries=read('countries.json'),world=read('world.json'),flags=read('flags.json');
+const byId=new Map(countries.map(x=>[x.id,x])),g=new Map(countries.map(x=>[x.id,x.borders]));
+assert.equal(countries.length,195);assert.equal(new Set(countries.map(x=>x.id)).size,195);
+for(const c of countries){assert.ok(c.capitals.length&&flags[c.id].startsWith('data:image/svg+xml;base64,')&&world[c.id].startsWith('M'),c.id);assert.equal(c.box.length,4);assert.equal(c.mark.length,2);for(const b of c.borders)assert.ok(g.get(b).includes(c.id));}
+const state=(guesses,a='PRT',b='DEU')=>routeState(g,a,b,guesses);
+assert.deepEqual(state([]).best,['PRT','ESP','FRA','DEU']);
+assert.equal(state(['JPN']).status.get('JPN'),'off');
+assert.equal(state(['FRA']).status.get('FRA'),'off');
+assert.equal(state(['ESP','MAR']).status.get('MAR'),'detour');
+assert.deepEqual(state(['JPN','FRA','ESP']).path,['PRT','ESP','FRA','DEU']);
+assert.equal(state(['JPN','FRA','ESP']).status.get('JPN'),'off');
+assert.deepEqual(shortestPath(g,'CAN','JPN'),[]);
+assert.deepEqual(shortestPath(g,'FRA','SUR'),['FRA','SUR']);
+assert.deepEqual(shortestPath(g,'FRA','BRA'),['FRA','BRA']);
+const straight=routeState(g,'PRT','BEL',['ESP','FRA']);assert.ok(straight.path.length);
+const smaller=new Map([['A',['S','T']],['B',['S','C']],['C',['B','T']],['T',['A','C']],['S',['A','B']]]);
+assert.deepEqual(routeState(smaller,'S','T',['B','C']).path,['S','B','C','T']);
+assert.deepEqual(routeState(smaller,'S','T',['B','C']).best,['S','A','T']);
+const ds=lookup(countries,false),cs=lookup(countries,true);
+for(const [v,d] of [['Deutschland','DEU'],['Cote d Ivoire','CIV'],['Türkiye','TUR'],['Republic of the Congo','COG'],['Democratic Republic of the Congo','COD']])assert.deepEqual([...ds.get(key(v))],[d]);
+for(const [v,d] of [['Wien','AUT'],['Washington D.C.','USA'],['Ciudad de la Paz','GNQ'],['East Jerusalem','PSE'],['Cape Town','ZAF'],['Bern','CHE']])assert.deepEqual([...cs.get(key(v))],[d]);
+assert.ok(!ds.has(key('DE')));assert.ok(!isCorrect(byId.get('DEU'),MODES[2],'Ber'));assert.ok(isCorrect(byId.get('FRA'),MODES[2],' Paris! '));
+let seed=7;const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/2**32);
+let playables=0;
+for(const reg of REGIONS){
+ const first=quizSet(countries,reg,[],random);assert.equal(first.length,10);assert.equal(new Set(first).size,10);
+ assert.ok(first.every(x=>reg==='World'||byId.get(x).region===reg));
+ assert.equal(Math.max(0,20-countries.filter(x=>reg==='World'||x.region===reg).length),quizSet(countries,reg,first,random).filter(x=>first.includes(x)).length);
+ if(reg==='Oceania'){assert.equal(routePuzzle(countries,g,reg,'standard','',false,random),undefined);continue;}
+ for(const size of ['short','standard','long'])for(const capital of [false,true])for(let i=0;i<25;i++){
+   const pair=routePuzzle(countries,g,reg,size,'',capital,random);assert.ok(pair,`${reg} ${size}`);
+   const subset=reg==='World'?undefined:new Set(countries.filter(c=>c.region===reg).map(x=>x.id));
+   const shortest=shortestPath(g,...pair,subset);assert.ok(shortest.length>=3);
+   const r=routeState(g,...pair,shortest.slice(1,-1).reverse(),subset);assert.deepEqual(r.path,shortest);playables++;
+ }
+}
+const stats=emptyStats();record(stats,'DEU','flag-country',true);record(stats,'DEU','flag-country',false);record(stats,'DEU','map-country',true);
+assert.equal(score(stats.quizzes.DEU['flag-country']),50);assert.equal(score(tally(Object.values(stats.quizzes.DEU))),67);assert.equal(score(null),null);
+console.log(`Verified all 195 records and flags, reciprocal graph, aliases, off-route/out-of-order/detour behavior, stats math, and ${playables} randomized solvable puzzles.`);
