@@ -4,12 +4,12 @@ Vorld is a typing-first geography atlas. Practice 195 countries in 10-question r
 
 - Five typed quizzes: flag → country, flag → capital, country → capital, map → country, map → capital.
 - Two border modes: type countries or their capitals, in any order. The silhouette map shows every recognized guess and can optionally show the surrounding borders. A disconnected guess can join the route later. A longer connected path also wins.
-- Per-country accuracy by quiz mode, with attempts shown. Route wins are counted separately. Stats stay in the browser, with no sign-in or cross-device sync.
+- Per-country accuracy by quiz mode, with attempts shown. Route wins are counted separately. Play without signing in, or open Stats to connect a Vorld profile with a name and passphrase. Progress then syncs between devices. A new profile starts with this browser’s guest stats; an existing profile loads its cloud stats and leaves guest stats separate. Language, filters, and rounds in progress are not synced. Vorld and Valentyping use separate profiles.
 - Optional quiz regions. Border mode supports Europe, Asia, Africa, the Americas, and worldwide routes. There is no Oceania-only route mode because this dataset has no playable chain there.
 
 ## Run or deploy
 
-Everything runs in the browser. Serve the repository root over HTTP, for example `python3 -m http.server 8000`, then open `http://localhost:8000/`. For GitHub Pages, use **Deploy from a branch → main → / (root)**. No build or API keys are required.
+The game runs in the browser. Optional sync uses a separate Cloudflare Worker and D1 database. Serve the repository root over HTTP, for example `python3 -m http.server 8000`, then open `http://localhost:8000/`. For GitHub Pages, use **Deploy from a branch → main → / (root)**. No build or API keys are required for the frontend. For sync, deploy `sync-worker.js` as a Cloudflare Worker, create a D1 database with `sync-schema.sql`, and bind it as `DB`. Set `ALLOWED_ORIGIN` for a different site origin, and update `ROOT` in `sync.js` if the Worker URL differs.
 
 Run `node engine.test.mjs` to verify the data, grading, stats calculations, and route generation. The quiz set uses the [193 UN member states](https://www.un.org/en/about-us/member-states) and the [two non-member observer states](https://www.un.org/en/about-us/non-member-states). This is a study convention, not a position on borders or recognition. Routes are a teaching graph, not trip planning. They use selected land borders only; dependencies are not separate playable nodes. France–Brazil and France–Suriname are included via French Guiana. Some boundary cases are simplified or omitted.
 
