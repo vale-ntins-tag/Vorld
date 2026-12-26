@@ -1,5 +1,6 @@
-import { lang, de, setLang, t, countryName, capitalNames, countryNote, withGermanAliases, germanAbout } from './locale.js?v=f60dfdf56c';
+import { lang, de, setLang, t, countryName, capitalNames, countryNote, withGermanAliases, germanAbout } from './locale.js?v=vorld-cloud-1';
 import { MODES, REGIONS, key, isCorrect, lookup, quizSet, routePuzzle, routeState, emptyStats, record, tally, score } from './engine.js?v=a707540c23';
+import { makeSync } from './sync.js?v=vorld-cloud-1';
 const main=document.querySelector('#main'),tabs=document.querySelector('#tabs');
 const STATS_KEY='vorld.stats.v1';
 const switcher=document.querySelector('#site-language');
@@ -36,7 +37,10 @@ const number=n=>n.toLocaleString(lang());
 let storageAvailable=true;
 function loadStats(){try{const s=JSON.parse(localStorage.getItem(STATS_KEY));if(s&&s.quizzes&&s.routes&&Number.isFinite(s.runs))return s;}catch{}return emptyStats();}
 let stats=loadStats();
-function save(){try{localStorage.setItem(STATS_KEY,JSON.stringify(stats));}catch{storageAvailable=false;}}
+function save(){if(sync.change(stats))return;try{localStorage.setItem(STATS_KEY,JSON.stringify(stats));}catch{storageAvailable=false;}}
+const sync=makeSync({storage:()=>localStorage,getGuest:loadStats,
+ setStats:next=>{stats=next;if(locationType()==='stats'&&main.querySelector('.medals'))paintStatsValues();},
+ onStatus:()=>updateSyncUI(),onStorageError:()=>{storageAvailable=false;}});
 const [sourceCountries,world,flags]=await Promise.all(['countries.json','world.json','flags.json'].map(async f=>{
   const r=await fetch(f);if(!r.ok)throw new Error(f);return r.json();
 })).catch(()=>[null,null,null]);
@@ -78,7 +82,7 @@ function svgMap({view=WORLD_VIEW,colors={},aria=t("World atlas"),kind='atlas',tr
   return `<svg class="${framed}" viewBox="${[x,y,w,h].join(' ')}" role="img" aria-label="${escape(aria)}" xmlns="http://www.w3.org/2000/svg"><g class="atlas-grid"><path d="${gridMarkup}"/></g>${silhouettes?'':`<g class="base-land">${baseMarkup}</g>`}<g class="colored-land">${colored}${line}${dots}</g></svg>`;
 }
 function heading(h,kicker,description){return `<div class="page-head"><p class="eyebrow">${kicker}</p><h1>${h}</h1><p class="deck">${description}</p></div>`;}
-function statusLocal(){return storageAvailable?t("Stats stay in this browser. They are not sent to a server."):t("Browser storage is unavailable. Your stats last only until you close or reload this page.");}
+function statusLocal(){if(sync.name)return t("Vorld syncs your stats to your cloud profile. Language and in-progress rounds stay on this device.");return storageAvailable?t("Stats stay in this browser. They are not sent to a server."):t("Browser storage is unavailable. Your stats last only until you close or reload this page.");}
 function card(m){return `<button class="drill" data-action="start-quiz" data-mode="${m.id}"><span class="card-icon">${icon(m.icon)}</span><span class="card-text"><strong>${t(m.title)}</strong><span>${t(m.description)}</span></span><span class="card-end"><span>${m.tag}</span>${icon('arrow')}</span></button>`;}
 function home(){
  return `<section class="hero"><div class="hero-copy"><div class="eyebrow"><span class="dash"></span> ${t("THE GEOGRAPHY PRACTICE ATLAS")}</div><h1>${de()?"Entdecke die<br> <em>Welt.</em>":"Know your<br> <em>Vorld.</em>"}</h1><p>${t("Recognize the flag. Name the capital. Find the way across.")}</p><div class="hero-chips"><span>${t("195 countries")}</span><span>${t("10 per round")}</span><span>${t("Typed answers only")}</span></div></div><div class="hero-map" aria-hidden="true"><span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>${svgMap({kind:'hero',colors:{BRA:'hero',NGA:'hero',JPN:'hero',ISL:'hero',AUS:'hero'}})}<div class="atlas-caption"><span>${t("PLATE 01 &nbsp; / &nbsp; WORLD")}</span><span>180° W &nbsp;&nbsp; 180° E</span></div></div></section>
@@ -219,12 +223,15 @@ function statRows(){
  data.sort((a,b)=>sort==='weak'?(score(a.all)??101)-(score(b.all)??101)||b.all.total-a.all.total||countryName(a.c).localeCompare(countryName(b.c),lang()):sort==='recent'?b.all.total-a.all.total||countryName(a.c).localeCompare(countryName(b.c),lang()):countryName(a.c).localeCompare(countryName(b.c),lang()));
  return `<span class="stat-count" role="status">${number(data.length)} ${data.length===1?t("country"):t("countries")}</span><div class="country-rows">${data.slice(0,pageLimit).map(({c,cells,all})=>`<div class="country-stat"><button class="country-line" data-action="stat-details" data-mode="${c.id}" aria-expanded="${openCard===c.id}" aria-controls="stat-${c.id}"><span class="country-id">${escape(countryName(c))}</span><span class="rating">${percentage(all)}</span><span class="chev" aria-hidden="true">${openCard===c.id?'−':'+'}</span></button><div id="stat-${c.id}" class="stat-detail" ${openCard!==c.id?'hidden':''}>${openCard===c.id?MODES.map(m=>`<div><span>${t(m.title)}</span><span>${percentage(cells[m.id])}</span></div>`).join(''):''}</div></div>`).join('')||`<div class="stats-empty">${t("No countries match. Try another name.")}</div>`}</div>${data.length>pageLimit?`<button class="secondary more" data-action="show-more">${t("Show more countries")}</button>`:''}`;
 }
-function statsUI(){
+function medals(){
  const values=Object.values(stats.quizzes), global=tally(values.flatMap(c=>Object.values(c))), touched=values.length;
  const wins=stats.routes.country.won+stats.routes.capital.won;
+ return `<div class="medals"><div><span>${t("ACCURACY")}</span><strong>${score(global)===null?'—':`${score(global)}%`}</strong><small>${global.total?`${de() ? `${number(global.right)} von ${number(global.total)} richtig` : `${number(global.right)} of ${number(global.total)} answers right`}`:t("No answers yet")}</small></div><div><span>${t("COUNTRIES TRIED")}</span><strong>${number(touched)}<sup> / 195</sup></strong><small>${de() ? `${number(stats.runs)} ${stats.runs===1?'abgeschlossene Übungsrunde':'abgeschlossene Übungsrunden'}` : `${number(stats.runs)} completed quiz ${stats.runs===1?'round':'rounds'}`}</small></div><div><span>${t("ROUTES SOLVED")}</span><strong>${number(wins)}</strong><small>${stats.routes.country.won} ${de()?'Länder':'country'} · ${stats.routes.capital.won} ${de()?'Hauptstädte':'capital'}</small></div></div>
+ `;}
+function statsUI(){
  return `${heading(t("Your atlas"),t("03 / PROGRESS"),t("See which places you know and what to practice next."))}
- <div class="medals"><div><span>${t("ACCURACY")}</span><strong>${score(global)===null?'—':`${score(global)}%`}</strong><small>${global.total?`${de() ? `${number(global.right)} von ${number(global.total)} richtig` : `${number(global.right)} of ${number(global.total)} answers right`}`:t("No answers yet")}</small></div><div><span>${t("COUNTRIES TRIED")}</span><strong>${number(touched)}<sup> / 195</sup></strong><small>${de() ? `${number(stats.runs)} ${stats.runs===1?'abgeschlossene Übungsrunde':'abgeschlossene Übungsrunden'}` : `${number(stats.runs)} completed quiz ${stats.runs===1?'round':'rounds'}`}</small></div><div><span>${t("ROUTES SOLVED")}</span><strong>${number(wins)}</strong><small>${stats.routes.country.won} ${de()?'Länder':'country'} · ${stats.routes.capital.won} ${de()?'Hauptstädte':'capital'}</small></div></div>
- <section class="panel stat-panel"><div class="section-head"><div><p class="eyebrow">${t("COUNTRY BY COUNTRY")}</p><h2>${t("What you know")}</h2></div></div><p class="stats-note">${t("Percentages are your observed hit rates, not predicted odds. Open a country to see flags, maps, and capitals by question type.")}</p><div class="stats-controls"><label class="select-label"><span>${t("Find a country")}</span><input id="stats-filter" aria-label="${t("Find a country")}" type="search" placeholder="${t("Country name")}" autocomplete="off" value="${escape(filter)}"></label><label class="select-label">${t("Sort ")}<select id="stats-sort"><option value="name" ${sort==='name'?'selected':''}>${t("A to Z")}</option><option value="weak" ${sort==='weak'?'selected':''}>${t("Lowest accuracy")}</option><option value="recent" ${sort==='recent'?'selected':''}>${t("Most attempted")}</option></select></label></div><div id="stats-list">${statRows()}</div></section><p class="storage-note">${statusLocal()}${t(" Skipped questions count as misses. No cross-device sync.")}</p>`;
+ ${medals()}<section class="panel sync-panel" aria-labelledby="sync-title"><h2 id="sync-title">${t("Cloud sync")}</h2><div id="sync-box"></div><p id="sync-status" role="status"></p></section>
+ <section class="panel stat-panel"><div class="section-head"><div><p class="eyebrow">${t("COUNTRY BY COUNTRY")}</p><h2>${t("What you know")}</h2></div></div><p class="stats-note">${t("Percentages are your observed hit rates, not predicted odds. Open a country to see flags, maps, and capitals by question type.")}</p><div class="stats-controls"><label class="select-label"><span>${t("Find a country")}</span><input id="stats-filter" aria-label="${t("Find a country")}" type="search" placeholder="${t("Country name")}" autocomplete="off" value="${escape(filter)}"></label><label class="select-label">${t("Sort ")}<select id="stats-sort"><option value="name" ${sort==='name'?'selected':''}>${t("A to Z")}</option><option value="weak" ${sort==='weak'?'selected':''}>${t("Lowest accuracy")}</option><option value="recent" ${sort==='recent'?'selected':''}>${t("Most attempted")}</option></select></label></div><div id="stats-list">${statRows()}</div></section><p class="storage-note">${statusLocal()}${t(" Skipped questions count as misses.")}</p>`;
 }
 function about(){if(de())return germanAbout(heading,statusLocal);return `${heading(t("Data &amp; rules"),t("FIELD NOTES"),t("What the atlas covers and how it scores your play."))}
  <div class="panel info"><h2>${t("Practice rounds")}</h2><p>Each round has 10 different countries. Type a full country or capital name and press Enter or Check. Accents, punctuation and spacing do not matter. Common English and German country names are accepted, plus common variants of capital names. Where a country has more than one recognized capital, Vorld lists the accepted answers after the question.</p><h2>Border routes</h2><p>Inspired by <a href="https://travle.earth/">Travle</a>. Type guesses in any order. While you play, pink guesses connect to the start and teal guesses connect to the goal, either directly or through other guesses. Gray means neither end is connected yet. Once the route is complete, green marks the route and amber marks detours. All valid guesses stay on the map. The route map starts as silhouettes, and you can toggle the background outlines with Borders. You can win with a longer path. In a regional puzzle, the whole route must stay in the chosen region. Capital mode uses the same country borders; type capitals, not countries.</p><h2>Country coverage</h2><p>The quiz set uses the 193 UN members plus the Holy See and the State of Palestine, a study convention, not a claim about disputed status. Routes use selected land borders within that set, with no bridges or ferries across seas and no routes through separately listed dependencies. Integral French Guiana is counted as France. The map is simplified for play; its boundaries and the game's links are not travel or legal advice.</p><h2>Data credits</h2><ul><li>Names, capitals and the base border graph: <a href="https://github.com/mledoze/countries">mledoze/countries</a>, adapted under <a href="DATA-LICENSE.md">ODbL 1.0</a>. <a href="countries.json">Download Vorld's country data</a>. German country names: <a href="https://cldr.unicode.org/">Unicode CLDR</a>, with adaptations (<a href="UNICODE-LICENSE.txt">Unicode license</a>).</li><li>Map geometry: <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>, public domain, simplified for display.</li><li>Flag graphics: <a href="https://github.com/lipis/flag-icons">flag-icons</a>, <a href="FLAG-LICENSE.txt">MIT</a>.</li><li>Country-set reference: UN <a href="https://www.un.org/en/about-us/member-states">member states</a> and <a href="https://www.un.org/en/about-us/non-member-states">non-member observer states</a>.</li></ul><h2>Stats</h2><p>${statusLocal()} A percentage is correct answers divided by attempts for a country and a question type. "Not tried" means there is no sample. Route wins have their own separate count.</p></div>`;}
@@ -239,6 +246,7 @@ function paint(){
  }
  main.innerHTML=view==='quiz'?quizUI():view==='routes'?routeUI():view==='stats'?statsUI():view==='about'?about():home();
  if(view==='routes'&&route)bindRouteMap();
+ if(view==='stats')updateSyncUI();
 }
 function beginQuiz(id, navigate=true){quiz={mode:id,ids:quizSet(countries,settings.region,prevQuestions),answers:[],feedback:false,world:false};prevQuestions=quiz.ids;if(navigate){const hash='#quiz-'+id;if(location.hash===hash){paint();scrollTo(0,0);focusPrimary();}else location.hash=hash;}}
 function focusPrimary(){if(matchMedia('(pointer:fine)').matches)document.querySelector('#answer')?.focus({preventScroll:true});}
@@ -266,8 +274,25 @@ function routeAnswer(text){
  if(state.path.length){const s=stats.routes[route.kind];s.won++;if(route.guesses.length===state.best.length-2)s.perfect++;save();}
  paint();if(state.path.length)document.querySelector('.route-result button')?.focus({preventScroll:true});else document.querySelector('#answer')?.focus({preventScroll:true});
 }
+const syncMessages={waiting:'Looking for your cloud stats…',connecting:'Connecting…',synced:'Up to date.',pending:'Saved here. Syncing in the background…',offline:'Cloud sync is unavailable right now. Stats stay on this device.',credentials:'That name and passphrase do not match.',name:'Use 2–30 letters A–Z, numbers, dashes or underscores.',passphrase:'Use a passphrase between 8 and 128 characters.'};
+function updateSyncUI(){
+ const box=document.querySelector('#sync-box');if(!box)return;
+ const who=sync.name||'';
+ if(box.dataset.profile!==who){
+  box.dataset.profile=who;
+  box.innerHTML=who?`<p>${t("Connected as")} <strong>${escape(who)}</strong></p><div class="sync-buttons"><button class="secondary" type="button" id="sync-now">${t("Sync now")}</button><button class="text-button" type="button" id="sync-disconnect">${t("Disconnect")}</button></div>`:
+  `<p>${t("Use the same Vorld name and passphrase on each device. A new name starts with this browser's stats.")}</p><form id="sync-form" class="sync-form"><label>${t("Profile name")}<input name="profile" required minlength="2" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>${t("Passphrase")}<input name="passphrase" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label><button class="primary" type="submit">${t("Connect and sync")}</button></form>`;
+ }
+ const button=box.querySelector('button[type=submit]');if(button)button.disabled=sync.connecting;
+ const statusNode=document.querySelector('#sync-status');const message=syncMessages[sync.status];
+ const copy=message?t(message):'';if(statusNode.textContent!==copy)statusNode.textContent=copy;
+ if((sync.status==='synced'||sync.status==='pending')&&!storageAvailable)statusNode.textContent+=' '+t("This browser cannot remember your sign-in.");
+}
+function paintStatsValues(){document.querySelector('.medals').outerHTML=medals();updateStatsList();document.querySelector('.storage-note').textContent=statusLocal()+t(" Skipped questions count as misses.");}
 function updateStatsList(){document.querySelector('#stats-list').innerHTML=statRows();}
 main.addEventListener('click',e=>{
+ if(e.target.closest('#sync-now')){sync.refresh();return;}
+ if(e.target.closest('#sync-disconnect')){sync.disconnect();main.querySelector('[name=profile]')?.focus();return;}
  const b=e.target.closest('button[data-action]');if(!b)return;
  const m=b.dataset.mode;
  switch(b.dataset.action){
@@ -288,7 +313,7 @@ main.addEventListener('click',e=>{
  case 'show-more':{const oldLimit=pageLimit;pageLimit+=30;updateStatsList();document.querySelectorAll('.country-line')[oldLimit]?.focus({preventScroll:true});break;}
  }
 });
-main.addEventListener('submit',e=>{if(e.target.id!=='answer-form')return;e.preventDefault();const input=document.querySelector('#answer');const text=input.value.trim();if(!text)return;if(locationType()==='quiz')answerQuiz(text);else if(locationType()==='routes')routeAnswer(text);});
+main.addEventListener('submit',e=>{if(e.target.id==='sync-form'){e.preventDefault();const f=new FormData(e.target);sync.connect(f.get('profile'),f.get('passphrase'));return;}if(e.target.id!=='answer-form')return;e.preventDefault();const input=document.querySelector('#answer');const text=input.value.trim();if(!text)return;if(locationType()==='quiz')answerQuiz(text);else if(locationType()==='routes')routeAnswer(text);});
 main.addEventListener('change',e=>{
  const target=e.target;
  if(target.id==='region')settings.region=target.value;
@@ -301,3 +326,4 @@ document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();
 repaint=paint;
 window.addEventListener('hashchange',()=>{paint();scrollTo(0,0);if(locationType()==='quiz')focusPrimary();else main.focus({preventScroll:true});});
 paint();
+sync.start();

@@ -34,3 +34,6 @@ main{min-height:70vh;padding-top:31px;padding-bottom:42px;outline:none}.loading,
 .route-path li{padding:3px 1px 3px 4px;border-bottom:1px solid #536959;overflow-wrap:anywhere}
 .route-path li::marker{color:#c0d8aa;font:12px var(--mono)}
 .route-path small{display:inline-block;margin-left:.55em}
+
+.sync-panel{padding:14px 17px;margin-bottom:12px}.sync-panel h2{font-size:20px;margin:0 0 3px}.sync-panel p{font-size:12px;color:var(--muted);margin:0 0 6px}.sync-panel strong{color:var(--text);overflow-wrap:anywhere}.sync-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:8px}.sync-form label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#c7d4d0}.sync-form input{width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid #496366;background:#101e26;border-radius:8px;font-size:16px}.sync-form button:disabled{opacity:.65;cursor:wait}.sync-buttons{display:flex;align-items:center;gap:14px}.sync-panel #sync-status:not(:empty){margin:7px 0 0}.sync-panel #sync-status:empty{display:none}
+@media(max-width:600px){.sync-panel{padding:11px 12px}.sync-form{grid-template-columns:repeat(2,minmax(0,1fr))}.sync-form button{grid-column:1/-1;justify-self:start}}
