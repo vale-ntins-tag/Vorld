@@ -1,4 +1,4 @@
-import { lang, de, setLang, t, countryName, capitalNames, countryNote, withGermanAliases, germanAbout } from './locale.js?v=2edb9f7062';
+import { lang, de, setLang, t, countryName, capitalNames, countryNote, withGermanAliases, germanAbout } from './locale.js?v=f60dfdf56c';
 import { MODES, REGIONS, key, isCorrect, lookup, quizSet, routePuzzle, routeState, emptyStats, record, tally, score } from './engine.js?v=a707540c23';
 const main=document.querySelector('#main'),tabs=document.querySelector('#tabs');
 const STATS_KEY='vorld.stats.v1';
@@ -115,6 +115,74 @@ function routeMessage(){
  const name=route.kind==='capital'?`${capitalNames(c)[0]} (${countryName(c)})`:countryName(c);
  return `<b>${escape(name)}</b> ${t(routeGuessFeedback[status])}`;
 }
+const ZOOM_MIN=.25,ZOOM_MAX=1.85,TAP_SLOP=8;
+const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+function resetRouteView(){route.zoom=1;route.pan=[0,0];route.selected=null;}
+function routeView([x,y,w,h]){
+ return [x+w*(1-route.zoom)/2+route.pan[0],y+h*(1-route.zoom)/2+route.pan[1],w*route.zoom,h*route.zoom];
+}
+function selectMapPlace(id){
+ route.selected=id;
+ const popup=main.querySelector('.map-place'), text=popup.querySelector('.map-place-text');
+ popup.hidden=!id;
+ if(!id){text.replaceChildren();return;}
+ const c=byId.get(id),name=document.createElement('strong'),capital=document.createElement('span');
+ name.textContent=countryName(c);capital.textContent=capitalNames(c).join(' / ');
+ text.replaceChildren(name,capital);
+}
+function bindRouteMap(){
+ const svg=main.querySelector('.route-figure .atlas-svg');
+ const fit=route.camera==='world'?WORLD_VIEW:boxFor([route.start,route.goal,...Array.from(svg.querySelectorAll('[data-land]'),el=>el.dataset.land)],'route');
+ const zoomIn=main.querySelector('[data-action="route-zoom"][data-mode="in"]');
+ const zoomOut=main.querySelector('[data-action="route-zoom"][data-mode="out"]');
+ const pointers=new Map();
+ let dragged=false, tapId=null, start=null;
+ const point=e=>[e.clientX,e.clientY];
+ const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ function move(from,to,factor=1){
+  const matrix=svg.getScreenCTM();if(!matrix)return;
+  const inv=matrix.inverse();
+  const a=new DOMPoint(...from).matrixTransform(inv), b=new DOMPoint(...to).matrixTransform(inv);
+  const oldZoom=route.zoom;
+  route.zoom=clamp(oldZoom*factor,ZOOM_MIN,ZOOM_MAX);
+  const ratio=route.zoom/oldZoom, cx=fit[0]+fit[2]/2, cy=fit[1]+fit[3]/2;
+  route.pan=[clamp(a.x+(cx+route.pan[0]-b.x)*ratio,-183,183)-cx,
+             clamp(a.y+(cy+route.pan[1]-b.y)*ratio,-89,65)-cy];
+  svg.setAttribute('viewBox',routeView(fit).join(' '));
+  zoomIn.disabled=route.zoom<=ZOOM_MIN;zoomOut.disabled=route.zoom>=ZOOM_MAX;
+ }
+ svg.addEventListener('pointerdown',e=>{
+  if(e.button!==0||pointers.size>=2)return;
+  const p=point(e);
+  if(!pointers.size){
+   start=p;dragged=false;
+   // Unplayed countries remain a puzzle even with the optional borders visible.
+   const hit=e.target.closest('[data-mark], [data-land]');
+   tapId=hit?.dataset.mark??hit?.dataset.land??null;
+  }else dragged=true;
+  pointers.set(e.pointerId,p);svg.setPointerCapture(e.pointerId);
+ });
+ svg.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  const before=[...pointers.values()],p=point(e);
+  pointers.set(e.pointerId,p);
+  if(!dragged&&gap(start,p)<TAP_SLOP)return;
+  const from=dragged?before[0]:start;
+  dragged=true;svg.classList.add('panning');
+  if(pointers.size===1)move(from,p);
+  else{
+   const after=[...pointers.values()], distance=gap(...after);
+   if(distance>0)move(mid(...before),mid(...after),gap(...before)/distance||1);
+  }
+ });
+ function finish(e){
+  if(!pointers.delete(e.pointerId)||pointers.size)return;
+  svg.classList.remove('panning');
+  if(e.type==='pointerup'&&!dragged&&gap(start,point(e))<TAP_SLOP)selectMapPlace(tapId);
+ }
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,finish);
+}
 function routeUI(){
  if(!route){return `${heading(t("Border routes"),t("02 / LAND-BORDER PUZZLES"),t("Two places, one land route. Can you name the countries in between?"))}
  <section class="panel route-intro"><div><h2>${t("Choose a route")}</h2><p>${t("Type full names in any order. A country you try stays visible even if it does not connect. No sea crossings.")}</p></div><div class="route-settings"><label class="select-label">Region <select id="route-region" aria-label="${t("Route region")}">${regionOptions(settings.routeRegion,true)}</select></label><label class="select-label">${t("Length ")}<select id="route-gap" aria-label="${t("Route length")}"><option value="short" ${settings.gap==='short'?'selected':''}>${t("Short")}</option><option value="standard" ${settings.gap==='standard'?'selected':''}>Standard</option><option value="long" ${settings.gap==='long'?'selected':''}>${t("Long")}</option></select></label></div><div class="route-cards"><button class="drill" data-action="start-route" data-mode="country"><span class="card-icon">${icon('way')}</span><span class="card-text"><strong>${t("Country routes")}</strong><span>${t("Type country names to cross borders.")}</span></span><span class="card-end">${icon('arrow')}</span></button><button class="drill" data-action="start-route" data-mode="capital"><span class="card-icon">${icon('pin')}</span><span class="card-text"><strong>${t("Capital routes")}</strong><span>${t("Same borders. Type the capital of each country instead.")}</span></span><span class="card-end">${icon('arrow')}</span></button></div></section>
@@ -128,14 +196,20 @@ function routeUI(){
  const modeName=kind==='capital'?t("Capital routes"):t("Country routes");
  const showName=id=>kind==='capital'?capitalNames(byId.get(id))[0]:countryName(byId.get(id));
  const fit=route.camera==='world'?WORLD_VIEW:boxFor([start,goal,...Object.keys(colors)],'route');
- const views=[fit[0]+fit[2]*(1-route.zoom)/2,fit[1]+fit[3]*(1-route.zoom)/2,fit[2]*route.zoom,fit[3]*route.zoom];
- const pathText= resultPath.map(id=>escape(showName(id))).join(' <span aria-hidden="true">→</span> ');
+ const views=routeView(fit);
+ const pathList=resultPath.map(id=>{
+  const c=byId.get(id);
+  return `<li><span>${escape(countryName(c))}</span><small>${escape(capitalNames(c).join(' / '))}</small></li>`;
+ }).join('');
+ const selected=byId.get(route.selected);
+ const info=selected?`<strong>${escape(countryName(selected))}</strong><span>${escape(capitalNames(selected).join(' / '))}</span>`:'';
  return `<div class="route-wrap"><button class="back" type="button" data-action="route-menu">${icon('back')}${t(" Route modes")}</button><section class="panel route-play"><div class="play-head"><span class="pill">${icon(kind==='capital'?'pin':'way')} ${modeName}</span><span class="mono">${escape(t(chosenRegion).toLocaleUpperCase(lang()))}${t(" / LAND ONLY")}</span></div>
  <div class="endpoints"><div><span class="eyebrow start-key"><i></i> START</span><strong>${escape(showName(start))}</strong>${kind==='capital'?`<small>${escape(countryName(byId.get(start)))}</small>`:''}</div><div class="between">${icon('arrow')}</div><div><span class="eyebrow goal-key"><i></i> ${t("GOAL")}</span><strong>${escape(showName(goal))}</strong>${kind==='capital'?`<small>${escape(countryName(byId.get(goal)))}</small>`:''}</div></div>
- <div class="figure route-figure">${svgMap({view:views,colors,aria:t("Land-border map showing start, goal, and guesses"),trace:resultPath,silhouettes:!route.borders})}</div>
- ${won||route.revealed?`<div class="route-result ${won?'good':''}" role="status"><b>${won?t("Route connected!"):t("Shortest route")}</b><p>${pathText}</p>${won?`<small>${guesses.length===track.best.length-2?t("Perfect. "):''}${de() ? `${guesses.length} ${guesses.length===1?'Tipp':'Tipps'} · ${track.path.length-2} auf deiner Route · mindestens ${track.best.length-2}` : `${guesses.length} ${guesses.length===1?'guess':'guesses'} · ${track.path.length-2} on your path · ${track.best.length-2} minimum`}</small>`:''}<button class="primary" data-action="start-route" data-mode="${kind}">${t("New route ")}${icon('arrow')}</button></div>`:
+ <div class="figure route-figure">${svgMap({view:views,colors,aria:t("Land-border map showing start, goal, and guesses"),trace:resultPath,silhouettes:!route.borders})}<div class="map-place" ${selected?'':'hidden'}><div class="map-place-text" role="status">${info}</div><button type="button" data-action="close-map-place" aria-label="${t("Close country details")}">×</button></div></div>
+ <p class="route-map-hint">${t("Drag to move. Tap a marked country for its capital.")}</p>
+ ${won||route.revealed?`<div class="route-result ${won?'good':''}" role="status"><b>${won?t("Route connected!"):t("Shortest route")}</b><ol class="route-path">${pathList}</ol>${won?`<small>${guesses.length===track.best.length-2?t("Perfect. "):''}${de() ? `${guesses.length} ${guesses.length===1?'Tipp':'Tipps'} · ${track.path.length-2} auf deiner Route · mindestens ${track.best.length-2}` : `${guesses.length} ${guesses.length===1?'guess':'guesses'} · ${track.path.length-2} on your path · ${track.best.length-2} minimum`}</small>`:''}<button class="primary" data-action="start-route" data-mode="${kind}">${t("New route ")}${icon('arrow')}</button></div>`:
  `<div class="route-meta"><span><b>${track.best.length-2}</b> ${de()?'Länder dazwischen (Minimum)':'minimum countries between'}</span><span><b>${guesses.length}</b> ${de()?(guesses.length===1?'Tipp':'Tipps'):(guesses.length===1?'guess':'guesses')}</span></div>${answerForm(kind,kind==='capital'?t("Type a capital"):t("Type a country"),t("Guess"))}<div class="under-answer"><small>${t("Enter guesses in any order.")}</small>${route.confirm?`<div class="confirm-line"><button class="text-button" data-action="reveal-now">${t("Yes, reveal")}</button><button class="text-button" data-action="cancel-reveal">${t("Cancel")}</button></div>`:`<button class="text-button" data-action="reveal-route">${t("Reveal route")}</button>`}</div><div class="route-message" id="route-message" role="status">${routeMessage()}</div>`}
-  <div class="map-toolbar"><div class="legend"><span><i class="start"></i>Start</span><span><i class="goal"></i>${t("Goal")}</span>${resultPath.length?`<span><i class="path"></i>${t("On route")}</span>`:''}${won?`<span><i class="detour"></i>${t("Detour")}</span>`:''}<span><i class="off"></i>${t("Not connected")}</span></div><div class="route-camera" aria-label="${t("Map controls")}"><button class="map-toggle zoom" data-action="route-zoom" data-mode="in" aria-label="${t("Zoom in")}" ${route.zoom<=.55?'disabled':''}>+</button><button class="map-toggle zoom" data-action="route-zoom" data-mode="out" aria-label="${t("Zoom out")}" ${route.zoom>=1.85?'disabled':''}>−</button><button class="map-toggle" data-action="route-camera" data-mode="world" aria-pressed="${route.camera==='world'}">${t("World")}</button><button class="map-toggle" data-action="route-borders" aria-pressed="${route.borders}">${t("Borders")}</button></div></div>
+  <div class="map-toolbar"><div class="legend"><span><i class="start"></i>Start</span><span><i class="goal"></i>${t("Goal")}</span>${resultPath.length?`<span><i class="path"></i>${t("On route")}</span>`:''}${won?`<span><i class="detour"></i>${t("Detour")}</span>`:''}<span><i class="off"></i>${t("Not connected")}</span></div><div class="route-camera" aria-label="${t("Map controls")}"><button class="map-toggle zoom" data-action="route-zoom" data-mode="in" aria-label="${t("Zoom in")}" ${route.zoom<=ZOOM_MIN?'disabled':''}>+</button><button class="map-toggle zoom" data-action="route-zoom" data-mode="out" aria-label="${t("Zoom out")}" ${route.zoom>=ZOOM_MAX?'disabled':''}>−</button><button class="map-toggle" data-action="route-camera" data-mode="world" aria-pressed="${route.camera==='world'}">${t("World")}</button><button class="map-toggle" data-action="route-borders" aria-pressed="${route.borders}">${t("Borders")}</button></div></div>
  ${guesses.length?`<div class="guesses"><h2>${t("Your guesses")}</h2><div>${[...guesses].reverse().map(id=>{const status=colors[id];return `<span class="guess ${status}"><i></i>${escape(showName(id))}${kind==='capital'?` <small>· ${escape(countryName(byId.get(id)))}</small>`:''}<span class="screen-reader">, ${t(routeGuessLabels[status])}</span></span>`;}).join('')}</div></div>`:''}</section></div>`;
 }
 function percentage(cell){const v=score(cell);return v===null?`<span class="no-attempts">${t("Not tried")}</span>`:`<span class="pct ${v>=75?'good':v>=50?'fair':'bad'}">${v}%</span><span class="sample">${cell.right}/${cell.total}</span>`;}
@@ -164,6 +238,7 @@ function paint(){
   if(!quiz||quiz.mode!==id)beginQuiz(id,false);
  }
  main.innerHTML=view==='quiz'?quizUI():view==='routes'?routeUI():view==='stats'?statsUI():view==='about'?about():home();
+ if(view==='routes'&&route)bindRouteMap();
 }
 function beginQuiz(id, navigate=true){quiz={mode:id,ids:quizSet(countries,settings.region,prevQuestions),answers:[],feedback:false,world:false};prevQuestions=quiz.ids;if(navigate){const hash='#quiz-'+id;if(location.hash===hash){paint();scrollTo(0,0);focusPrimary();}else location.hash=hash;}}
 function focusPrimary(){if(matchMedia('(pointer:fine)').matches)document.querySelector('#answer')?.focus({preventScroll:true});}
@@ -174,7 +249,7 @@ function startRoute(kind){
  const pair=demo?(kind==='capital'?['NOR','ITA']:['PRT','DEU']):routePuzzle(countries,graph,chosenRegion,settings.gap,lastPair,kind==='capital');
  if(!pair)return;
  if(demo)demoUsed.add(kind);lastPair=[...pair].sort().join('|');
- route={kind,start:pair[0],goal:pair[1],guesses:[],camera:'guesses',zoom:1,borders:false,message:'',revealed:false,confirm:false,chosenRegion,subset};paint();scrollTo(0,0);focusPrimary();
+ route={kind,start:pair[0],goal:pair[1],guesses:[],camera:'guesses',zoom:1,pan:[0,0],selected:null,borders:false,message:'',revealed:false,confirm:false,chosenRegion,subset};paint();scrollTo(0,0);focusPrimary();
 }
 function routeAnswer(text){
  if(!route||route.revealed)return;
@@ -185,7 +260,7 @@ function routeAnswer(text){
  const id=[...candidates][0];
  if(id===route.start||id===route.goal){showError('That place is already a route endpoint.');return;}
  if(route.guesses.includes(id)){showError('Already marked on the map.');return;}
- route.guesses.push(id);route.camera='guesses';route.zoom=1;route.confirm=false;
+ route.guesses.push(id);route.camera='guesses';resetRouteView();route.confirm=false;
  const state=routeState(graph,route.start,route.goal,route.guesses,route.subset);
  route.message={id,status:state.status.get(id)};
  if(state.path.length){const s=stats.routes[route.kind];s.won++;if(route.guesses.length===state.best.length-2)s.perfect++;save();}
@@ -202,12 +277,13 @@ main.addEventListener('click',e=>{
  case 'quiz-map':quiz.world=!quiz.world;paint();document.querySelector('[data-action="quiz-map"]')?.focus({preventScroll:true});break;
  case 'start-route':startRoute(m);break;
  case 'route-menu':route=null;paint();scrollTo(0,0);break;
- case 'route-camera':route.camera=route.camera===m?'guesses':m;route.zoom=1;paint();document.querySelector(`[data-action="route-camera"][data-mode="${m}"]`)?.focus({preventScroll:true});break;
+ case 'route-camera':route.camera=route.camera===m?'guesses':m;resetRouteView();paint();document.querySelector(`[data-action="route-camera"][data-mode="${m}"]`)?.focus({preventScroll:true});break;
  case 'route-borders':route.borders=!route.borders;paint();document.querySelector('[data-action="route-borders"]')?.focus({preventScroll:true});break;
- case 'route-zoom':route.zoom=Math.min(1.85,Math.max(.55,route.zoom*(m==='in'?.8:1.25)));paint();document.querySelector(`[data-action="route-zoom"][data-mode="${m}"]`)?.focus({preventScroll:true});break;
+ case 'route-zoom':route.zoom=clamp(route.zoom*(m==='in'?.8:1.25),ZOOM_MIN,ZOOM_MAX);paint();document.querySelector(`[data-action="route-zoom"][data-mode="${m}"]`)?.focus({preventScroll:true});break;
+ case 'close-map-place':selectMapPlace(null);break;
  case 'reveal-route':route.confirm=true;paint();document.querySelector('[data-action="reveal-now"]')?.focus({preventScroll:true});break;
  case 'cancel-reveal':route.confirm=false;paint();document.querySelector('[data-action="reveal-route"]')?.focus({preventScroll:true});break;
- case 'reveal-now':route.revealed=true;route.camera='guesses';route.zoom=1;paint();document.querySelector('.route-result button')?.focus({preventScroll:true});break;
+ case 'reveal-now':route.revealed=true;route.camera='guesses';resetRouteView();paint();document.querySelector('.route-result button')?.focus({preventScroll:true});break;
  case 'stat-details':openCard=openCard===m?null:m;updateStatsList();document.querySelector(`[data-action="stat-details"][data-mode="${m}"]`)?.focus({preventScroll:true});break;
  case 'show-more':{const oldLimit=pageLimit;pageLimit+=30;updateStatsList();document.querySelectorAll('.country-line')[oldLimit]?.focus({preventScroll:true});break;}
  }

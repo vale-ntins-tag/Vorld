@@ -87,6 +87,8 @@ const germanCopy = {
   " Route modes": " Routenarten",
   " / LAND ONLY": " / NUR LANDWEG",
   "Land-border map showing start, goal, and guesses": "Karte mit Landesgrenzen, Start, Ziel und deinen Tipps",
+  "Drag to move. Tap a marked country for its capital.": "Ziehe die Karte. Tippe auf ein markiertes Land, um seine Hauptstadt zu sehen.",
+  "Close country details": "Länderinfo schließen",
   "Route connected!": "Route gefunden!",
   "Shortest route": "Kürzeste Route",
   "Perfect. ": "Perfekt. ",
