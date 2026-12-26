@@ -66,11 +66,14 @@ export function routePuzzle(countries, graph, region, level, previous, isCapital
 }
 export function routeState(graph, start, goal, guesses, subset) {
   const best=shortestPath(graph,start,goal,subset);
-  const reachable=distances(graph,start,new Set([start,goal,...guesses].filter(id=>!subset||subset.has(id))));
   const picked=new Set([start,goal,...guesses].filter(id=>!subset||subset.has(id)));
+  const reachable=distances(graph,start,picked), fromGoal=distances(graph,goal,picked);
   const path=shortestPath(graph,start,goal,picked);
   const d1=distances(graph,start,subset),d2=distances(graph,goal,subset);
-  const status=new Map(guesses.map(id=>[id,!reachable.has(id)?'off':path.includes(id)?'path':d1.get(id)+d2.get(id)===best.length-1?'path':'detour']));
+  const status=new Map(guesses.map(id=>{
+    if(!path.length)return [id,reachable.has(id)?'start':fromGoal.has(id)?'goal':'off'];
+    return [id,!reachable.has(id)?'off':path.includes(id)||d1.get(id)+d2.get(id)===best.length-1?'path':'detour'];
+  }));
   const closest=Math.min(...[...reachable.keys()].map(id=>d2.get(id)??Infinity));
   return { best, path, status, remaining: Number.isFinite(closest)?closest:0 };
 }
