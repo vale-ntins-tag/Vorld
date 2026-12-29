@@ -278,6 +278,7 @@ const ADMIN_NAMES=['valentin'];
 const ADMIN_URL='https://vale-ntins-tag.github.io/valentyping/admin.html';
 const syncMessages={waiting:'Looking for your cloud stats…',connecting:'Connecting…',synced:'Up to date.',pending:'Saved here. Syncing in the background…',offline:'Cloud sync is unavailable right now. Stats stay on this device.',credentials:'That name and passphrase do not match.',name:'Use 2–30 letters A–Z, numbers, dashes or underscores.',passphrase:'Use a passphrase between 8 and 128 characters.'};
 function updateSyncUI(){
+ const adminLink=document.getElementById('adminLink');if(adminLink){const n=sync.name||'';adminLink.hidden=!(n&&ADMIN_NAMES.includes(n));}
  const box=document.querySelector('#sync-box');if(!box)return;
  const who=sync.name||'';
  if(box.dataset.profile!==who){
@@ -285,7 +286,6 @@ function updateSyncUI(){
   box.innerHTML=who?`<p>${t("Connected as")} <strong>${escape(who)}</strong></p>${ADMIN_NAMES.includes(who)?`<p><a class="secondary" href="${ADMIN_URL}">${t("Admin: everyone's stats")}</a></p>`:''}<div class="sync-buttons"><button class="secondary" type="button" id="sync-now">${t("Sync now")}</button><button class="text-button" type="button" id="sync-disconnect">${t("Disconnect")}</button></div>`:
   `<p>${t("Use the same Vorld name and passphrase on each device. A new name starts with this browser's stats.")}</p><form id="sync-form" class="sync-form"><label>${t("Profile name")}<input name="profile" required minlength="2" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>${t("Passphrase")}<input name="passphrase" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label><button class="primary" type="submit">${t("Connect and sync")}</button></form>`;
  }
- const adminLink=document.getElementById('adminLink');if(adminLink)adminLink.hidden=!(who&&ADMIN_NAMES.includes(who));
  const button=box.querySelector('button[type=submit]');if(button)button.disabled=sync.connecting;
  const statusNode=document.querySelector('#sync-status');const message=syncMessages[sync.status];
  const copy=message?t(message):'';if(statusNode.textContent!==copy)statusNode.textContent=copy;
@@ -330,3 +330,4 @@ repaint=paint;
 window.addEventListener('hashchange',()=>{paint();scrollTo(0,0);if(locationType()==='quiz')focusPrimary();else main.focus({preventScroll:true});});
 paint();
 sync.start();
+updateSyncUI();
