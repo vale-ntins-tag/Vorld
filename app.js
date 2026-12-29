@@ -1,4 +1,4 @@
-import { lang, de, setLang, t, countryName, capitalNames, countryNote, withGermanAliases, germanAbout } from './locale.js?v=vorld-cloud-2';
+import { lang, de, setLang, t, countryName, capitalNames, countryNote, withGermanAliases, germanAbout } from './locale.js?v=vorld-cloud-3';
 import { MODES, REGIONS, key, isCorrect, lookup, quizSet, routePuzzle, routeState, emptyStats, record, tally, score } from './engine.js?v=a707540c23';
 import { makeSync } from './sync.js?v=vorld-cloud-1';
 const main=document.querySelector('#main'),tabs=document.querySelector('#tabs');
@@ -234,7 +234,7 @@ function statsUI(){
  <section class="panel stat-panel"><div class="section-head"><div><p class="eyebrow">${t("COUNTRY BY COUNTRY")}</p><h2>${t("What you know")}</h2></div></div><p class="stats-note">${t("Percentages are your observed hit rates, not predicted odds. Open a country to see flags, maps, and capitals by question type.")}</p><div class="stats-controls"><label class="select-label"><span>${t("Find a country")}</span><input id="stats-filter" aria-label="${t("Find a country")}" type="search" placeholder="${t("Country name")}" autocomplete="off" value="${escape(filter)}"></label><label class="select-label">${t("Sort ")}<select id="stats-sort"><option value="name" ${sort==='name'?'selected':''}>${t("A to Z")}</option><option value="weak" ${sort==='weak'?'selected':''}>${t("Lowest accuracy")}</option><option value="recent" ${sort==='recent'?'selected':''}>${t("Most attempted")}</option></select></label></div><div id="stats-list">${statRows()}</div></section><p class="storage-note">${statusLocal()}${t(" Skipped questions count as misses.")}</p>`;
 }
 function about(){if(de())return germanAbout(heading,statusLocal);return `${heading(t("Data &amp; rules"),t("FIELD NOTES"),t("What the atlas covers and how it scores your play."))}
- <div class="panel info"><h2>${t("Practice rounds")}</h2><p>Each round has 10 different countries. Type a full country or capital name and press Enter or Check. Accents, punctuation and spacing do not matter. Common English and German country names are accepted, plus common variants of capital names. Where a country has more than one recognized capital, Vorld lists the accepted answers after the question.</p><h2>Border routes</h2><p>Inspired by <a href="https://travle.earth/">Travle</a>. Type guesses in any order. While you play, pink guesses connect to the start and teal guesses connect to the goal, either directly or through other guesses. Gray means neither end is connected yet. Once the route is complete, green marks the route and amber marks detours. All valid guesses stay on the map. The route map starts as silhouettes, and you can toggle the background outlines with Borders. You can win with a longer path. In a regional puzzle, the whole route must stay in the chosen region. Capital mode uses the same country borders; type capitals, not countries.</p><h2>Country coverage</h2><p>The quiz set uses the 193 UN members plus the Holy See and the State of Palestine, a study convention, not a claim about disputed status. Routes use selected land borders within that set, with no bridges or ferries across seas and no routes through separately listed dependencies. Integral French Guiana is counted as France. The map is simplified for play; its boundaries and the game's links are not travel or legal advice.</p><h2>Data credits</h2><ul><li>Names, capitals and the base border graph: <a href="https://github.com/mledoze/countries">mledoze/countries</a>, adapted under <a href="DATA-LICENSE.md">ODbL 1.0</a>. <a href="countries.json">Download Vorld's country data</a>. German country names: <a href="https://cldr.unicode.org/">Unicode CLDR</a>, with adaptations (<a href="UNICODE-LICENSE.txt">Unicode license</a>).</li><li>Map geometry: <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>, public domain, simplified for display.</li><li>Flag graphics: <a href="https://github.com/lipis/flag-icons">flag-icons</a>, <a href="FLAG-LICENSE.txt">MIT</a>.</li><li>Country-set reference: UN <a href="https://www.un.org/en/about-us/member-states">member states</a> and <a href="https://www.un.org/en/about-us/non-member-states">non-member observer states</a>.</li></ul><h2>Stats</h2><p>${statusLocal()} A percentage is correct answers divided by attempts for a country and a question type. "Not tried" means there is no sample. Route wins have their own separate count.</p><p style="font-size:11px;opacity:.7;margin-top:8px">Your data may be used for training purposes.</p></div>`;}
+ <div class="panel info"><h2>${t("Practice rounds")}</h2><p>Each round has 10 different countries. Type a full country or capital name and press Enter or Check. Enter on an empty field skips the question, and Enter after an answer moves on. Accents, punctuation and spacing do not matter. Common English and German country names are accepted, plus common variants of capital names. Where a country has more than one recognized capital, Vorld lists the accepted answers after the question.</p><h2>Border routes</h2><p>Inspired by <a href="https://travle.earth/">Travle</a>. Type guesses in any order. While you play, pink guesses connect to the start and teal guesses connect to the goal, either directly or through other guesses. Gray means neither end is connected yet. Once the route is complete, green marks the route and amber marks detours. All valid guesses stay on the map. The route map starts as silhouettes, and you can toggle the background outlines with Borders. You can win with a longer path. In a regional puzzle, the whole route must stay in the chosen region. Capital mode uses the same country borders; type capitals, not countries.</p><h2>Country coverage</h2><p>The quiz set uses the 193 UN members plus the Holy See and the State of Palestine, a study convention, not a claim about disputed status. Routes use selected land borders within that set, with no bridges or ferries across seas and no routes through separately listed dependencies. Integral French Guiana is counted as France. The map is simplified for play; its boundaries and the game's links are not travel or legal advice.</p><h2>Data credits</h2><ul><li>Names, capitals and the base border graph: <a href="https://github.com/mledoze/countries">mledoze/countries</a>, adapted under <a href="DATA-LICENSE.md">ODbL 1.0</a>. <a href="countries.json">Download Vorld's country data</a>. German country names: <a href="https://cldr.unicode.org/">Unicode CLDR</a>, with adaptations (<a href="UNICODE-LICENSE.txt">Unicode license</a>).</li><li>Map geometry: <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>, public domain, simplified for display.</li><li>Flag graphics: <a href="https://github.com/lipis/flag-icons">flag-icons</a>, <a href="FLAG-LICENSE.txt">MIT</a>.</li><li>Country-set reference: UN <a href="https://www.un.org/en/about-us/member-states">member states</a> and <a href="https://www.un.org/en/about-us/non-member-states">non-member observer states</a>.</li></ul><h2>Stats</h2><p>${statusLocal()} A percentage is correct answers divided by attempts for a country and a question type. "Not tried" means there is no sample. Route wins have their own separate count.</p><p style="font-size:11px;opacity:.7;margin-top:8px">Your data may be used for training purposes.</p></div>`;}
 function locationType(){const k=location.hash.slice(1);return k.startsWith('quiz-')&&modeOf(k.slice(5))?'quiz':allRoutes.includes(k)?k:'practice';}
 function paint(){
  const view=locationType();
@@ -325,6 +325,33 @@ main.addEventListener('change',e=>{
  if(target.id==='stats-sort'){sort=target.value;pageLimit=24;updateStatsList();}
 });
 main.addEventListener('input',e=>{if(e.target.id==='stats-filter'){filter=e.target.value;pageLimit=24;updateStatsList();}});
+// Enter alone moves the flow on when nothing else has focus: next question, new round, new route, reveal confirmation.
+function enterAdvance(){
+ const click=selector=>{const button=main.querySelector(selector);if(!button)return false;button.click();return true;};
+ const view=locationType();
+ if(view==='quiz'&&quiz){
+  if(quiz.feedback&&click('[data-action="next-question"]'))return true;
+  if(!quiz.feedback&&quiz.answers.length>=10&&click('[data-action="start-quiz"]'))return true;
+ }
+ if(view==='routes'&&route){
+  if(click('.route-result [data-action="start-route"]'))return true;
+  if(route.confirm&&click('[data-action="reveal-now"]'))return true;
+ }
+ const field=document.querySelector('#answer');
+ if(field){if(field.value.trim())field.form.requestSubmit();else field.focus({preventScroll:true});return true;}
+ return false;
+}
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+ const target=e.target instanceof Element?e.target:null;
+ if(target&&target.id==='answer'){
+  // Empty field: Enter does what the Skip button does. With text the form submits as before.
+  if(!target.value.trim()&&locationType()==='quiz'){e.preventDefault();answerQuiz('');}
+  return;
+ }
+ if(target&&target.closest('button,a,select,textarea,input,summary,[contenteditable="true"],[role="button"]'))return;
+ if(enterAdvance())e.preventDefault();
+});
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();main.focus();main.scrollIntoView();});
 repaint=paint;
 window.addEventListener('hashchange',()=>{paint();scrollTo(0,0);if(locationType()==='quiz')focusPrimary();else main.focus({preventScroll:true});});
