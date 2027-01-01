@@ -27,11 +27,55 @@ export function shuffled(items,random=Math.random) {
   for(let i=result.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
   return result;
 }
-export function quizSet(countries, region, prev=[], random=Math.random) {
-  const ids=countries.filter(c=>region==='World'|| c.region===region).map(c=>c.id);
-  const newIds=ids.filter(id=>!prev.includes(id));
-  const repeats=ids.filter(id=>prev.includes(id));
-  return [...shuffled(newIds,random),...shuffled(repeats,random)].slice(0,10);
+// Adaptive practice. Every country lands in one tier from your record in this mode:
+//   new      never tried
+//   learning tried, still mixed - the main diet of a round
+//   known    mostly right, so it only comes back for maintenance
+//   hard     nearly always wrong, so it shows up now and then and cannot take over a round
+export const ROUND_MIX={learning:5,new:2,known:2,hard:1};
+export const TIER_ORDER=['learning','new','known','hard'];
+export function mastery(stats, id, mode) {
+  const cell=stats?.quizzes?.[id]?.[mode];
+  const right=cell?.right||0, total=cell?.total||0;
+  // Laplace-smoothed hit rate: one lucky answer does not make a country known.
+  return {right,total,strength:(right+1)/(total+2)};
+}
+export function masteryTier({total,strength}) {
+  if(!total) return 'new';
+  if(total>=3 && strength>=0.8) return 'known';
+  if(total>=2 && strength<=0.35) return 'hard';
+  return 'learning';
+}
+function weightedShuffle(items, weightOf, random) {
+  // Efraimidis-Spirakis: a higher weight is more likely to come first.
+  return items.map(item=>({item,key:Math.pow(random(),1/Math.max(weightOf(item),1e-6))}))
+    .sort((a,b)=>b.key-a.key).map(entry=>entry.item);
+}
+export function quizSet(countries, region, prev=[], random=Math.random, plan=null) {
+  const pool=countries.filter(c=>region==='World'|| c.region===region);
+  const record=new Map(pool.map(c=>[c.id,plan?.stats?mastery(plan.stats,c.id,plan.mode):null]));
+  const tierOf=id=>{const seen=record.get(id);return seen?masteryTier(seen):'new';};
+  const queues=new Map(TIER_ORDER.map(tier=>{
+    const ids=pool.filter(c=>tierOf(c.id)===tier).map(c=>c.id);
+    // Inside the learning tier the countries closest to being learned repeat most.
+    const weight=id=>tier==='learning'?0.35+record.get(id).strength:1;
+    const ordered=weightedShuffle(ids,weight,random);
+    // Nothing returns in the next round while its tier still has an unused country.
+    return [tier,[...ordered.filter(id=>!prev.includes(id)),...ordered.filter(id=>prev.includes(id))]];
+  }));
+  const result=[];
+  let target=0;
+  for(const tier of TIER_ORDER){
+    target+=ROUND_MIX[tier];
+    const queue=queues.get(tier);
+    while(result.length<target && queue.length) result.push(queue.shift());
+  }
+  // A short tier hands its slots to the next one instead of leaving the round half empty.
+  for(const tier of TIER_ORDER){
+    const queue=queues.get(tier);
+    while(result.length<10 && queue.length) result.push(queue.shift());
+  }
+  return result.slice(0,10);
 }
 export function distances(graph, start, allowed) {
   const dist=new Map([[start,0]]), queue=[start];

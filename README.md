@@ -3,6 +3,7 @@
 Vorld is a typing-first geography atlas. Practice 195 countries in 10-question rounds or connect a pair of countries across land borders.
 
 - Five typed quizzes: flag → country, flag → capital, country → capital, map → country, map → capital.
+- Adaptive rounds: a round is mostly the countries you almost know, plus a couple you have not tried, two you usually get right, and now and then one you usually get wrong.
 - Two border modes: type countries or their capitals, in any order. The silhouette map shows every recognized guess and can optionally show the surrounding borders. A disconnected guess can join the route later. A longer connected path also wins.
 - Per-country accuracy by quiz mode, with attempts shown. Route wins are counted separately. Play without signing in, or open Stats to connect a Vorld profile with a name and passphrase. Progress then syncs between devices. A new profile starts with this browser’s guest stats; an existing profile loads its cloud stats and leaves guest stats separate. Language, filters, and rounds in progress are not synced. Vorld and Valentyping use separate profiles.
 - Optional quiz regions. Border mode supports Europe, Asia, Africa, the Americas, and worldwide routes. There is no Oceania-only route mode because this dataset has no playable chain there.

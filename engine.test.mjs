@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MODES,REGIONS,key,isCorrect,lookup,quizSet,routePuzzle,routeState,shortestPath,emptyStats,record,tally,score} from './engine.js';
+import {MODES,REGIONS,key,isCorrect,lookup,quizSet,routePuzzle,routeState,shortestPath,emptyStats,record,tally,score,mastery,masteryTier,ROUND_MIX,TIER_ORDER} from './engine.js';
 import {lang,setLang,t,countryName,capitalNames,countryNote,withGermanAliases} from './locale.js';
 const read=name=>JSON.parse(readFileSync(new URL(name,import.meta.url),'utf8'));
 const countries=read('countries.json'),world=read('world.json'),flags=read('flags.json');
@@ -54,6 +54,49 @@ for(const reg of REGIONS){
 }
 const stats=emptyStats();record(stats,'DEU','flag-country',true);record(stats,'DEU','flag-country',false);record(stats,'DEU','map-country',true);
 assert.equal(score(stats.quizzes.DEU['flag-country']),50);assert.equal(score(tally(Object.values(stats.quizzes.DEU))),67);assert.equal(score(null),null);
+// Adaptive rounds: the country's record in this mode decides how often it comes back.
+const ids=countries.map(c=>c.id), mode='flag-country';
+const learning=ids.slice(0,60), known=ids.slice(60,100), hard=ids.slice(100,130), fresh=ids[150];
+const plan=emptyStats();
+const seed2=list=>list.forEach(id=>{plan.quizzes[id]={[mode]:{right:0,total:0}};});
+seed2(learning);learning.forEach(id=>plan.quizzes[id]={[mode]:{right:2,total:4}});
+known.forEach(id=>plan.quizzes[id]={[mode]:{right:9,total:10}});
+hard.forEach(id=>plan.quizzes[id]={[mode]:{right:0,total:5}});
+assert.equal(masteryTier(mastery(plan,learning[0],mode)),'learning');
+assert.equal(masteryTier(mastery(plan,known[0],mode)),'known');
+assert.equal(masteryTier(mastery(plan,hard[0],mode)),'hard');
+assert.equal(masteryTier(mastery(plan,fresh,mode)),'new');
+assert.equal(masteryTier(mastery(plan,learning[0],'map-country')),'new','another question type starts its own record');
+const tier=(right,total)=>{const s=emptyStats();s.quizzes.X={[mode]:{right,total}};return masteryTier(mastery(s,'X',mode));};
+assert.equal(tier(0,1),'learning','a single miss is not a hopeless country yet');
+assert.equal(tier(1,2),'learning');
+assert.equal(tier(2,5),'learning');
+assert.equal(tier(3,3),'known');
+assert.equal(tier(4,5),'learning');
+assert.equal(tier(1,5),'hard');
+assert.equal(tier(0,2),'hard');
+assert.deepEqual(Object.values(ROUND_MIX).reduce((a,b)=>a+b,0),10);
+assert.deepEqual([...TIER_ORDER].sort(),['hard','known','learning','new']);
+let prevRound=[];
+for(let round=0;round<12;round++){
+  const idsInRound=quizSet(countries,'World',prevRound,random,{stats:plan,mode});
+  assert.equal(idsInRound.length,10);assert.equal(new Set(idsInRound).size,10);
+  const tiers=idsInRound.map(id=>masteryTier(mastery(plan,id,mode)));
+  assert.deepEqual(TIER_ORDER.map(x=>tiers.filter(y=>y===x).length),[5,2,2,1],`round ${round+1} mixes the tiers`);
+  assert.ok(idsInRound.every(id=>!prevRound.includes(id)),`round ${round+1} does not repeat the previous round`);
+  prevRound=idsInRound;
+}
+// A round with no learning pool still fills all ten slots from what is left.
+const knownOnly=emptyStats();
+for(const c of countries)knownOnly.quizzes[c.id]={[mode]:{right:5,total:5}};
+assert.equal(quizSet(countries,'World',[],random,{stats:knownOnly,mode}).length,10);
+const hardOnly=emptyStats();
+for(const c of countries)hardOnly.quizzes[c.id]={[mode]:{right:0,total:4}};
+const hardRound=quizSet(countries,'World',[],random,{stats:hardOnly,mode});
+assert.equal(hardRound.length,10);assert.equal(new Set(hardRound).size,10);
+assert.ok(hardRound.every(id=>masteryTier(mastery(hardOnly,id,mode))==='hard'));
+console.log('Verified adaptive rounds: tier boundaries, the 5/2/2/1 mix per round, no repeat of the previous round while a tier has unused countries, and full rounds from a single tier.');
+
 console.log(`Verified all 195 records and flags, reciprocal graph, aliases, off-route/out-of-order/detour behavior, stats math, and ${playables} randomized solvable puzzles.`);
 
 // A locale change must not alter stable IDs, the route graph, or grading in either language.
